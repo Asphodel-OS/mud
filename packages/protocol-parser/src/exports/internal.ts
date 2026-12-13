@@ -33,3 +33,4 @@ export * from "../getKeyTuple";
 export * from "../getValueSchema";
 export * from "../getSchemaTypes";
 export * from "../getSchemaPrimitives";
+export * from "../reservedFields";

@@ -164,6 +164,7 @@ export function getIndexTableLabel<table extends Table, key extends IndexKey<tab
 function pick<table extends Table, key extends IndexKey<table>>(
   record: getSchemaPrimitives<table["schema"]>,
   key: key,
-): { [prop in key[number]]: getSchemaPrimitives<table["schema"]>[prop] } {
-  return Object.fromEntries(key.map((k) => [k, record[k]])) as never;
+): { [prop in key[number]]: getSchemaPrimitives<table["schema"]>[prop & keyof getSchemaPrimitives<table["schema"]>] } {
+  // `getSchemaPrimitives` hides reserved fields, so it can't be indexed by every schema key
+  return Object.fromEntries(key.map((k) => [k, (record as Record<PropertyKey, unknown>)[k]])) as never;
 }

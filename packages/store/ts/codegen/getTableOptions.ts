@@ -4,7 +4,7 @@ import { RenderDynamicField, RenderField, RenderKeyTuple, RenderStaticField } fr
 import { RenderTableOptions } from "./types";
 import { getSchemaTypeInfo, resolveAbiOrUserType } from "./userType";
 import { Table } from "../config/v2/output";
-import { getKeySchema, getValueSchema } from "@latticexyz/protocol-parser/internal";
+import { getKeySchema, getValueSchema, isReservedFieldName } from "@latticexyz/protocol-parser/internal";
 import { UserType } from "./getUserTypes";
 import { isDefined } from "@latticexyz/common/utils";
 import { ImportDatum } from "@latticexyz/common/codegen";
@@ -42,12 +42,15 @@ export function getTableOptions({
     const keySchema = getKeySchema(table);
     const valueSchema = getValueSchema(table);
 
+    // reserved fields (`__reserved*`) take static bytes but get no accessors, so they don't count here
+    const numVisibleValueFields = Object.keys(valueSchema).filter((name) => !isReservedFieldName(name)).length;
+
     // struct adds methods to get/set all values at once
     const withStruct = table.codegen.dataStruct;
     // operate on all fields at once; always render for offchain tables; for only 1 field keep them if struct is also kept
-    const withRecordMethods = withStruct || table.type === "offchainTable" || Object.keys(valueSchema).length > 1;
+    const withRecordMethods = withStruct || table.type === "offchainTable" || numVisibleValueFields > 1;
     // field methods can include simply get/set if there's only 1 field and no record methods
-    const withSuffixlessFieldMethods = !withRecordMethods && Object.keys(valueSchema).length === 1;
+    const withSuffixlessFieldMethods = !withRecordMethods && numVisibleValueFields === 1;
     // list of any symbols that need to be imported
     const imports = Object.values(table.schema)
       .map((field) => userTypes.find((type) => type.name === field.internalType))

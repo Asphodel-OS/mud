@@ -8,6 +8,7 @@ import { TableCodegen } from "./output";
 import { TABLE_CODEGEN_DEFAULTS, TABLE_DEFAULTS, TABLE_DEPLOY_DEFAULTS } from "./defaults";
 import { resourceToHex } from "@latticexyz/common";
 import { SchemaInput, TableInput } from "./input";
+import { countVisibleValueFields, validateReservedFields } from "./reservedFields";
 
 export type ValidKeys<schema extends SchemaInput, scope extends Scope> = readonly [
   getStaticAbiTypeKeys<schema, scope>,
@@ -96,6 +97,8 @@ export function validateTable<input, scope extends Scope = AbiTypeScope>(
     );
   }
 
+  validateReservedFields(input.schema, input.key as readonly string[], scope);
+
   if (hasOwnKey(input, "namespace") && typeof input.namespace === "string" && input.namespace.length > 14) {
     throw new Error(`Table \`namespace\` must fit into a \`bytes14\`, but "${input.namespace}" is too long.`);
   }
@@ -148,8 +151,8 @@ export function resolveTableCodegen<input extends TableInput>(input: input): res
     outputDirectory: get(options, "outputDirectory") ?? TABLE_CODEGEN_DEFAULTS.outputDirectory,
     tableIdArgument: get(options, "tableIdArgument") ?? TABLE_CODEGEN_DEFAULTS.tableIdArgument,
     storeArgument: get(options, "storeArgument") ?? TABLE_CODEGEN_DEFAULTS.storeArgument,
-    // dataStruct is true if there are at least 2 value fields
-    dataStruct: get(options, "dataStruct") ?? Object.keys(input.schema).length - input.key.length > 1,
+    // dataStruct is true if there are at least 2 value fields (reserved fields don't count)
+    dataStruct: get(options, "dataStruct") ?? countVisibleValueFields(input.schema, input.key) > 1,
   } satisfies TableCodegen as never;
 }
 

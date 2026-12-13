@@ -48,6 +48,29 @@ const config = defineStore({
       },
       key: ["k1", "k2", "k3", "k4", "k5", "k6"],
     },
+    // Reserved static bytes at the start, middle and end of the static fields
+    Reserved: {
+      schema: {
+        key: "bytes32",
+        __reservedStart: "bytes4",
+        a: "uint32",
+        __reservedMid: "bytes12",
+        b: "uint64",
+        flag: "bool",
+        __reservedEnd: "bytes3",
+        s: "string",
+      },
+      key: ["key"],
+    },
+    // A single visible field followed by reserved bytes that fill the slot
+    ReservedSingle: {
+      schema: {
+        key: "bytes32",
+        value: "uint32",
+        __reservedTail: "bytes28",
+      },
+      key: ["key"],
+    },
   },
 });
 

@@ -10,6 +10,8 @@ import { concatHex } from "viem";
 import { encodeField } from "./encodeField";
 import { SchemaToPrimitives, ValueArgs, ValueSchema } from "./common";
 import { encodeLengths } from "./encodeLengths";
+import { isReservedFieldName } from "./reservedFields";
+import { staticAbiTypeToByteLength } from "@latticexyz/schema-type/internal";
 
 export function encodeValueArgs<TSchema extends ValueSchema>(
   valueSchema: TSchema,
@@ -21,9 +23,16 @@ export function encodeValueArgs<TSchema extends ValueSchema>(
   // TODO: validate <=5 dynamic fields
   // TODO: validate <=28 total fields
 
-  const encodedStaticValues = staticFields.map(([name, type]) => encodeField(type, value[name] as StaticPrimitiveType));
+  const values = value as Record<string, unknown>;
+
+  // Reserved fields are always encoded as zeros, whatever the value holds for them
+  const encodedStaticValues = staticFields.map(([name, type]) =>
+    isReservedFieldName(name)
+      ? (`0x${"00".repeat(staticAbiTypeToByteLength[type])}` as const)
+      : encodeField(type, values[name] as StaticPrimitiveType),
+  );
   const encodedDynamicValues = dynamicFields.map(([name, type]) =>
-    encodeField(type, value[name] as DynamicPrimitiveType),
+    encodeField(type, values[name] as DynamicPrimitiveType),
   );
 
   const encodedLengths = encodeLengths(encodedDynamicValues);

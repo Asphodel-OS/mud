@@ -15,7 +15,13 @@ import { renderEncodeFieldSingle, renderFieldMethods } from "./field";
 import { renderDeleteRecordMethods, renderRecordData, renderRecordMethods } from "./record";
 import { renderFieldLayout } from "./renderFieldLayout";
 import { RenderTableOptions } from "./types";
-import { KeySchema, ValueSchema, keySchemaToHex, valueSchemaToHex } from "@latticexyz/protocol-parser/internal";
+import {
+  KeySchema,
+  ValueSchema,
+  isReservedFieldName,
+  keySchemaToHex,
+  valueSchemaToHex,
+} from "@latticexyz/protocol-parser/internal";
 
 /**
  * Renders Solidity code for a MUD table library, using the specified options
@@ -38,6 +44,10 @@ export function renderTable(options: RenderTableOptions) {
   } = options;
 
   const { _typedTableId, _typedKeyArgs, _keyTupleDefinition } = renderCommonData(options);
+
+  // Reserved fields (`__reserved*`) are part of the field layout, value schema and field names,
+  // but get no struct member, no arguments and no accessors; they are always encoded as zeros.
+  const visibleFields = fields.filter(({ name }) => !isReservedFieldName(name));
 
   return `
     ${renderedSolidityHeader}
@@ -69,7 +79,7 @@ export function renderTable(options: RenderTableOptions) {
         ? ""
         : `
           struct ${structName} {
-            ${renderList(fields, ({ name, typeId }) => `${typeId} ${name};`)}
+            ${renderList(visibleFields, ({ name, typeId }) => `${typeId} ${name};`)}
           }
           `
     }
@@ -137,7 +147,7 @@ export function renderTable(options: RenderTableOptions) {
        * @return The dynamic (variable length) data, encoded into a sequence of bytes.
        */
       function encode(${renderArguments(
-        options.fields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
+        visibleFields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
       )}) internal pure returns (bytes memory, EncodedLengths, bytes memory) {
         ${renderRecordData(options)}
 
@@ -172,9 +182,16 @@ function renderEncodeStatic(staticFields: RenderStaticField[]) {
      * @return The static data, encoded into a sequence of bytes.
      */
     function encodeStatic(${renderArguments(
-      staticFields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
+      staticFields
+        .filter(({ name }) => !isReservedFieldName(name))
+        .map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
     )}) internal pure returns (bytes memory) {
-      return abi.encodePacked(${renderArguments(staticFields.map(({ name }) => name))});
+      return abi.encodePacked(${renderArguments(
+        // reserved fields are always encoded as zeros
+        staticFields.map(({ name, staticByteLength }) =>
+          isReservedFieldName(name) ? `bytes${staticByteLength}(0)` : name,
+        ),
+      )});
     }
   `;
 }

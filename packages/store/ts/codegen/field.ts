@@ -6,6 +6,7 @@ import {
   renderWithFieldSuffix,
   renderWithStore,
 } from "@latticexyz/common/codegen";
+import { isReservedFieldName } from "@latticexyz/protocol-parser/internal";
 import { RenderTableOptions } from "./types";
 
 /**
@@ -20,6 +21,11 @@ export function renderFieldMethods(options: RenderTableOptions): string {
   let result = "";
   for (const [schemaIndex, field] of options.fields.entries()) {
     if (!options.withDynamicFieldMethods && field.isDynamic) {
+      continue;
+    }
+
+    // Reserved fields get no accessors (their bytes are only ever written as zeros by full-record writes)
+    if (isReservedFieldName(field.name)) {
       continue;
     }
 

@@ -3,6 +3,7 @@ import { hasOwnKey, isObject } from "./generics";
 import { SchemaInput, ScopedSchemaInput, TableShorthandInput } from "./input";
 import { isSchemaInput } from "./schema";
 import { AbiTypeScope, Scope, getStaticAbiTypeKeys } from "./scope";
+import { validateReservedFields } from "./reservedFields";
 import { ErrorMessage, conform } from "@ark/util";
 
 export const NoStaticKeyFieldError =
@@ -45,6 +46,7 @@ export function validateTableShorthand<scope extends Scope = AbiTypeScope>(
   if (typeof shorthand === "object" && shorthand !== null) {
     if (isSchemaInput(shorthand, scope)) {
       if (hasOwnKey(shorthand, "id") && isStaticAbiType(scope.types[shorthand.id as keyof typeof scope.types])) {
+        validateReservedFields(shorthand, ["id"], scope);
         return;
       }
       throw new Error(`Invalid schema. Expected an \`id\` field with a static ABI type or an explicit \`key\` option.`);

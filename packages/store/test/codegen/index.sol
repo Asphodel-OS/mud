@@ -7,3 +7,5 @@ import { Callbacks } from "./tables/Callbacks.sol";
 import { Mixed, MixedData } from "./tables/Mixed.sol";
 import { Vector2, Vector2Data } from "./tables/Vector2.sol";
 import { KeyEncoding } from "./tables/KeyEncoding.sol";
+import { Reserved, ReservedData } from "./tables/Reserved.sol";
+import { ReservedSingle } from "./tables/ReservedSingle.sol";

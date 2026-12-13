@@ -5,8 +5,14 @@ import {
   renderList,
   renderWithStore,
 } from "@latticexyz/common/codegen";
+import { isReservedFieldName } from "@latticexyz/protocol-parser/internal";
 import { renderDecodeValueType } from "./field";
 import { RenderTableOptions } from "./types";
+
+/** Reserved fields (`__reserved*`) get no struct member, argument or return value */
+function withoutReservedFields<field extends { name: string }>(fields: field[]): field[] {
+  return fields.filter(({ name }) => !isReservedFieldName(name));
+}
 
 /**
  * Returns Solidity code for whole-record methods (get, set)
@@ -51,7 +57,9 @@ export function renderRecordMethods(options: RenderTableOptions) {
         _typedStore,
         _typedTableId,
         _typedKeyArgs,
-        renderArguments(options.fields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`)),
+        renderArguments(
+          withoutReservedFields(options.fields).map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
+        ),
       ]);
 
       const internalArguments =
@@ -120,7 +128,7 @@ export function renderRecordData(options: RenderTableOptions, namePrefix = "") {
   if (options.staticFields.length > 0) {
     result += `
       bytes memory _staticData = encodeStatic(
-        ${renderArguments(options.staticFields.map(({ name }) => `${namePrefix}${name}`))}
+        ${renderArguments(withoutReservedFields(options.staticFields).map(({ name }) => `${namePrefix}${name}`))}
       );
     `;
   } else {
@@ -183,31 +191,34 @@ function renderDecodeFunctions({ structName, fields, staticFields, dynamicFields
   // either set struct properties, or just variables
   const renderedDecodedRecord = structName
     ? `${structName} memory _table`
-    : renderArguments(fields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`));
+    : renderArguments(withoutReservedFields(fields).map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`));
   const fieldNamePrefix = structName ? "_table." : "";
 
-  // Static field offsets
+  // Static field offsets (reserved fields take bytes, so they count towards the offsets of the fields after them)
   const staticOffsets = staticFields.map(() => 0);
   let _acc = 0;
   for (const [index, field] of staticFields.entries()) {
     staticOffsets[index] = _acc;
     _acc += field.staticByteLength;
   }
+  const decodedStaticFields = staticFields
+    .map((field, index) => ({ field, offset: staticOffsets[index] }))
+    .filter(({ field }) => !isReservedFieldName(field.name));
 
   let result = "";
 
-  if (staticFields.length > 0) {
+  if (decodedStaticFields.length > 0) {
     result += `
       /**
        * @notice Decode the tightly packed blob of static data using this table's field layout.
        */
       function decodeStatic(bytes memory _blob) internal pure returns (${renderArguments(
-        staticFields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
+        decodedStaticFields.map(({ field: { name, typeWithLocation } }) => `${typeWithLocation} ${name}`),
       )}) {
         ${renderList(
-          staticFields,
-          (field, index) => `
-          ${field.name} = ${renderDecodeValueType(field, staticOffsets[index])};
+          decodedStaticFields,
+          ({ field, offset }) => `
+          ${field.name} = ${renderDecodeValueType(field, offset)};
           `,
         )}
       }
@@ -254,20 +265,22 @@ function renderDecodeFunctions({ structName, fields, staticFields, dynamicFields
   result += `
     /**
      * @notice Decode the tightly packed blobs using this table's field layout.
-     * ${staticFields.length > 0 ? "@param _staticData Tightly packed static fields." : ""}
+     * ${decodedStaticFields.length > 0 ? "@param _staticData Tightly packed static fields." : ""}
     * ${dynamicFields.length > 0 ? "@param _encodedLengths Encoded lengths of dynamic fields." : ""}
     * ${dynamicFields.length > 0 ? "@param _dynamicData Tightly packed dynamic fields." : ""}
     */
     function decode(
-      bytes memory ${staticFields.length > 0 ? "_staticData" : ""},
+      bytes memory ${decodedStaticFields.length > 0 ? "_staticData" : ""},
       EncodedLengths ${dynamicFields.length > 0 ? "_encodedLengths" : ""},
       bytes memory ${dynamicFields.length > 0 ? "_dynamicData" : ""}
     ) internal pure returns (${renderedDecodedRecord}) {
   `;
 
-  if (staticFields.length > 0) {
+  if (decodedStaticFields.length > 0) {
     result += `
-      (${renderArguments(staticFields.map((field) => `${fieldNamePrefix}${field.name}`))}) = decodeStatic(_staticData);
+      (${renderArguments(
+        decodedStaticFields.map(({ field }) => `${fieldNamePrefix}${field.name}`),
+      )}) = decodeStatic(_staticData);
     `;
   }
   if (dynamicFields.length > 0) {
@@ -294,7 +307,9 @@ function renderDecodedRecord({ structName, fields }: RenderTableOptions) {
   if (structName) {
     return `${structName} memory _table`;
   } else {
-    return renderArguments(fields.map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`));
+    return renderArguments(
+      withoutReservedFields(fields).map(({ name, typeWithLocation }) => `${typeWithLocation} ${name}`),
+    );
   }
 }
 

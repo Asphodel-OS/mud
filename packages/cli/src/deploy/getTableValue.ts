@@ -30,9 +30,10 @@ export async function getTableValue<table extends Table>({
     args: [table.tableId, encodeKey(getSchemaTypes(getKeySchema(table)) as never, key as never)],
     // TODO: remove cast once https://github.com/wevm/viem/issues/2125 is resolved
   })) as [Hex, Hex, Hex];
+  // cast: both types hide reserved fields, but TS can't relate the two generic mapped types
   return decodeValueArgs(getSchemaTypes(getValueSchema(table)), {
     staticData,
     encodedLengths,
     dynamicData,
-  });
+  }) as never;
 }

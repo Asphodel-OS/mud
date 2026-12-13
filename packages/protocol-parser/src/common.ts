@@ -5,6 +5,7 @@ import {
   StaticAbiType,
 } from "@latticexyz/schema-type/internal";
 import { Hex } from "viem";
+import { reservedFieldName } from "./reservedFields";
 
 /** @deprecated use `KeySchema` or `ValueSchema` instead */
 export type Schema = {
@@ -36,9 +37,12 @@ export type ValueSchema<userTypes extends UserTypes | undefined = undefined> = R
   userTypes extends UserTypes ? SchemaAbiType | keyof userTypes : SchemaAbiType
 >;
 
-/** Map a table schema like `{ value: "uint256" }` to its primitive types like `{ value: bigint }` */
+/**
+ * Map a table schema like `{ value: "uint256" }` to its primitive types like `{ value: bigint }`.
+ * Reserved fields (`__reserved*`) are hidden.
+ */
 export type SchemaToPrimitives<TSchema extends ValueSchema> = {
-  [key in keyof TSchema]: SchemaAbiTypeToPrimitiveType<TSchema[key]>;
+  [key in keyof TSchema as key extends reservedFieldName ? never : key]: SchemaAbiTypeToPrimitiveType<TSchema[key]>;
 };
 
 export type TableRecord<TKeySchema extends KeySchema = KeySchema, TValueSchema extends ValueSchema = ValueSchema> = {

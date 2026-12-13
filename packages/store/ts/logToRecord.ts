@@ -25,5 +25,6 @@ export function logToRecord<table extends PartialTable>({
   const valueSchema = getSchemaTypes(getValueSchema(table));
   const key = decodeKey(keySchema, log.args.keyTuple);
   const value = decodeValueArgs(valueSchema, log.args);
-  return { ...key, ...value };
+  // reserved fields are hidden from both (see `SchemaToPrimitives`)
+  return { ...key, ...value } as never;
 }

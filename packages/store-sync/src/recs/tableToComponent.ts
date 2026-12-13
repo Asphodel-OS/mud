@@ -3,7 +3,7 @@ import { StoreComponentMetadata } from "./common";
 import { SchemaAbiTypeToRecsType, schemaAbiTypeToRecsType } from "./schemaAbiTypeToRecsType";
 import { Table } from "@latticexyz/config";
 import { mapObject } from "@latticexyz/common/utils";
-import { getKeySchema, getSchemaTypes, getValueSchema } from "@latticexyz/protocol-parser/internal";
+import { getKeySchema, getSchemaTypes, getValueSchema, omitReservedFields } from "@latticexyz/protocol-parser/internal";
 import { satisfy } from "@ark/util";
 
 export type tableToComponent<table extends Table> = Component<
@@ -12,7 +12,9 @@ export type tableToComponent<table extends Table> = Component<
     __encodedLengths: Type.OptionalString;
     __dynamicData: Type.OptionalString;
   } & {
-    [fieldName in keyof getValueSchema<table>]: Type & SchemaAbiTypeToRecsType<table["schema"][fieldName]["type"]>;
+    // reserved fields (`__reserved*`) are hidden
+    [fieldName in keyof omitReservedFields<getValueSchema<table>>]: Type &
+      SchemaAbiTypeToRecsType<table["schema"][fieldName]["type"]>;
   },
   satisfy<
     StoreComponentMetadata,
@@ -32,7 +34,8 @@ export function tableToComponent<table extends Table>(world: World, table: table
   return defineComponent(
     world,
     {
-      ...mapObject(valueSchema, (type) => schemaAbiTypeToRecsType[type]),
+      // reserved fields (`__reserved*`) are hidden
+      ...mapObject(omitReservedFields(valueSchema), (type) => schemaAbiTypeToRecsType[type]),
       __staticData: Type.OptionalString,
       __encodedLengths: Type.OptionalString,
       __dynamicData: Type.OptionalString,

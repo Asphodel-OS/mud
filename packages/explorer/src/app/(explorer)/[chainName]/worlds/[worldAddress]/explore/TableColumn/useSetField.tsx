@@ -26,9 +26,10 @@ type Props<table extends Table, fieldName extends keyof getValueSchema<table>> =
 export function useSetField<
   table extends Table,
   fieldName extends keyof getValueSchema<table> & string,
-  value extends getSchemaPrimitives<getValueSchema<table>>[fieldName] = getSchemaPrimitives<
-    getValueSchema<table>
-  >[fieldName],
+  // `& keyof`: getSchemaPrimitives hides reserved fields, so not every schema key indexes it
+  value extends getSchemaPrimitives<getValueSchema<table>>[fieldName &
+    keyof getSchemaPrimitives<getValueSchema<table>>] = getSchemaPrimitives<getValueSchema<table>>[fieldName &
+    keyof getSchemaPrimitives<getValueSchema<table>>],
 >({ table, keyTuple, fieldName }: Props<table, fieldName>) {
   const wagmiConfig = useConfig();
   const queryClient = useQueryClient();

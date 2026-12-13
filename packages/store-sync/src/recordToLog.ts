@@ -33,8 +33,9 @@ export function recordToLog<table extends Table>({
     address: address,
     args: {
       tableId: table.tableId,
-      keyTuple: encodeKey(keySchema, getKey(table, record)),
-      ...encodeValueArgs(valueSchema, getValue(table, record)),
+      // casts: both types hide reserved fields, but TS can't relate the two generic mapped types
+      keyTuple: encodeKey(keySchema, getKey(table, record) as never),
+      ...encodeValueArgs(valueSchema, getValue(table, record) as never),
     },
   };
 }

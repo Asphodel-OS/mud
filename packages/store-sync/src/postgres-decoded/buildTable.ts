@@ -1,5 +1,6 @@
 import { PgColumnBuilderBase, PgTableWithColumns, pgSchema } from "drizzle-orm/pg-core";
 import { snakeCase } from "change-case";
+import { isReservedFieldName } from "@latticexyz/protocol-parser/internal";
 import { asBigInt, asHex } from "../postgres/columnTypes";
 import { transformSchemaName } from "../postgres/transformSchemaName";
 import { buildColumn } from "./buildColumn";
@@ -42,8 +43,11 @@ export function buildTable<table extends PartialTable>({
   const keyColumns = Object.fromEntries(
     Object.entries(keySchema).map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
   );
+  // Reserved fields (`__reserved*`) are hidden: they get no column
   const valueColumns = Object.fromEntries(
-    Object.entries(valueSchema).map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
+    Object.entries(valueSchema)
+      .filter(([name]) => !isReservedFieldName(name))
+      .map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
   );
 
   // TODO: make sure there are no meta columns that overlap with key/value columns

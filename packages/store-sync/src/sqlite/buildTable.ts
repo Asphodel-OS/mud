@@ -2,6 +2,7 @@ import { SQLiteColumnBuilderBase, SQLiteTableWithColumns, sqliteTable } from "dr
 import { buildColumn } from "./buildColumn";
 import { getTableName } from "./getTableName";
 import { snakeCase } from "change-case";
+import { isReservedFieldName } from "@latticexyz/protocol-parser/internal";
 import { PartialTable } from "./common";
 
 export const metaColumns = {
@@ -41,8 +42,11 @@ export function buildTable<table extends PartialTable>({
     Object.entries(keySchema).map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
   );
 
+  // Reserved fields (`__reserved*`) are hidden: they get no column
   const valueColumns = Object.fromEntries(
-    Object.entries(valueSchema).map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
+    Object.entries(valueSchema)
+      .filter(([name]) => !isReservedFieldName(name))
+      .map(([name, type]) => [name, buildColumn(snakeCase(name), type).notNull()]),
   );
 
   // TODO: unique constraint on key columns?
